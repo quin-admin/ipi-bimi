@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # A logo that breaks the SVG Tiny PS profile is not rejected loudly —
+      # mail providers just stop showing it, which is invisible from here.
+      - name: Validate the BIMI SVG
+        run: python3 scripts/validate_bimi_svg.py ipi-bimi-logo.svg
+
+      - name: Check nothing unpublishable was added
+        run: |
+          # This repository is public because mail providers fetch the logo
+          # anonymously. It should contain the logo, docs, and this check.
+          unexpected=$(git ls-files \
+            | grep -vE '^(README\.md|ipi-bimi-logo\.svg|\.github/.+|scripts/validate_bimi_svg\.py|LICENSE|\.gitignore)$' \
+            || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::Unexpected files in a public repository — confirm each is safe to publish:"
+            echo "$unexpected"
+            exit 1
+          fi
+          echo "Only expected files are tracked."
